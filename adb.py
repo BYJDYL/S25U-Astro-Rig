@@ -2,6 +2,8 @@ import json
 import subprocess
 from pathlib import Path
 import uiautomator2 as u2 # type: ignore
+import time
+from contextlib import contextmanager
 
 DATA_ROOT = Path(r"D:\photo backup\.astro\S25u-Capture-Data")
 config_file = Path(__file__).resolve().parents[1] / "adb-client.json"
@@ -134,3 +136,16 @@ def pro_photo_shutter() -> u2.UiObject:
         enabled=True,
         clickable=True,
     )
+
+def set_screen(on: bool) -> None:
+    power = "power-reset" if on else "power-off"
+    run_adb("shell", "cmd", "display", power, "0")
+
+@contextmanager
+def screen_for_controls():
+    set_screen(True)
+    try:
+        time.sleep(0.5)
+        yield
+    finally:
+        set_screen(False)

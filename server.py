@@ -452,10 +452,9 @@ def capture_one(exposure_s: float):
     shutter = adb.pro_photo_shutter()
     if not shutter.wait(timeout=3):
         raise RuntimeError("Pro Photo shutter is unavailable")
-    x, y = shutter.center()
 
     before = media.list_dngs()
-    adb.tap(int(x), int(y))
+    adb.run_adb("shell", "input", "keyevent", "KEYCODE_CAMERA")
 
     remote_path = media.wait_for_new_dng(before, timeout=exposure_s + 30.0)
     local_path = media.pull_dng(remote_path)
