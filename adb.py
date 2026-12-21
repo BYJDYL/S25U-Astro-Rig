@@ -13,6 +13,17 @@ ADB_PATH = config["adb_path"]
 DEBUG_PORT = config["debug_port"]
 DEVICE = f"{config['device_host']}:{DEBUG_PORT}"
 
+SHUTTER_SPEEDS = [
+    "1/12000s", "1/8000s", "1/6000s", "1/4000s", "1/3000s", "1/2000s",
+    "1/1500s", "1/1000s", "1/750s", "1/500s", "1/350s", "1/250s",
+    "1/180s", "1/125s", "1/100s", "1/90s", "1/60s", "1/50s",
+    "1/45s", "1/30s", "1/20s", "1/15s", "1/10s", "1/8s",
+    "1/6s", "1/4s", "0.3s", "0.5s", "1s", "2s",
+    "4s", "8s", "10s", "15s", "20s", "30s",
+]
+SHUTTER_STEP_PX = 48
+MAX_SHUTTER_STEPS = 6
+
 def run_adb(*arguments: str, timeout: float = 10.0) -> str:
     command = [ADB_PATH, "-s", DEVICE, *arguments]
 
@@ -149,3 +160,38 @@ def screen_for_controls():
         yield
     finally:
         set_screen(False)
+
+def read_shutter_speed(device) -> str:
+    prefix = "com.sec.android.app.camera:id/"
+    speed = device(resourceId=prefix + "pro_collapsed_item", description="SPEED")
+    return speed.child(resourceId=prefix + "collapsed_item_value").get_text(timeout=2)
+
+def set_shutter_speed(device, target: str) -> None:
+    target_index = SHUTTER_SPEEDS.index(target)
+    current = SHUTTER_SPEEDS.index(read_shutter_speed(device))
+    if current == target_index:
+        return
+
+    prefix = "com.sec.android.app.camera:id/"
+    slider = device(resourceId=prefix + "shutter_speed_slider")
+    if not slider.exists:
+        device(resourceId=prefix + "pro_collapsed_item", description="SPEED").click(timeout=3)
+        if not slider.wait(timeout=3):
+            raise RuntimeError("Shutter speed slider did not open")
+        time.sleep(0.5)
+
+    bar = slider.child(resourceId=prefix + "center_bar")
+    while current != target_index:
+        steps = max(-MAX_SHUTTER_STEPS, min(MAX_SHUTTER_STEPS, target_index - current))
+        offset = steps * SHUTTER_STEP_PX
+        x, y = map(int, bar.center())
+        rotation = device.adb_device.rotation()
+        dx, dy = ((1, 0), (0, -1), (-1, 0), (0, 1))[rotation]
+        tap(x + dx * offset, y + dy * offset)
+        time.sleep(0.5)
+
+        expected = SHUTTER_SPEEDS[current + steps]
+        actual = read_shutter_speed(device)
+        if actual != expected:
+            raise RuntimeError(f"Expected {expected}, got {actual}")
+        current += steps

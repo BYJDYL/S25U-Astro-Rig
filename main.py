@@ -1,9 +1,8 @@
-from . import adb, focus, server
+from . import adb, focus
 import subprocess
-from pathlib import Path
 import time
 
-def main() -> None:
+def main() -> focus.FocusController:
     subprocess.run([adb.ADB_PATH, "connect", adb.DEVICE], check=True)
     state = adb.run_adb("get-state")
 
@@ -20,8 +19,7 @@ def main() -> None:
         if not adb.camera_in_foreground():
             raise RuntimeError("Samsung Camera did not come to the foreground.")
 
-    scrcpy_path = Path(adb.ADB_PATH).with_name("scrcpy.exe")
-    subprocess.Popen([str(scrcpy_path), "-s", adb.DEVICE, "--no-audio", "--turn-screen-off"], cwd=scrcpy_path.parent)
+    adb.set_screen(True)
 
     print(f"Connected; {adb.DEVICE}")
     print("Model:", adb.run_adb("shell", "getprop", "ro.product.model"))
@@ -39,8 +37,9 @@ def main() -> None:
 
     controller = focus.FocusController()
     controller.home_zero()
-    controller.move_to(100)
-    server.serve(controller)
+    controller.move_to(154)
+
+    return controller
 
 
 if __name__ == "__main__":
