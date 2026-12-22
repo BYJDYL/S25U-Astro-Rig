@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import numpy as np
 import tifffile # type: ignore
+import math
 
 
 def list_dngs() -> set[str]:
@@ -91,3 +92,23 @@ def read_dng_green(path: str | Path) -> np.ndarray:
         if green.max() > 4095:
             raise ValueError("DNG samples exceed 12 bits")
         return green * 16
+
+def verify_capture(
+        path: str | Path,
+        expected_s: float,
+        expected_mm: int | None = None,
+) -> tuple [float, int, int]:
+    with tifffile.TiffFile(path) as dng:
+        exif = dng.pages[0].tags[34665].value
+        numerator, denominator = exif["ExposureTime"]
+        seconds = numerator / denominator
+        iso = int(exif["ISOSpeedRatings"])
+        mm = int(exif["FocalLengthIn35mmFilm"])
+
+    if not math.isclose(seconds, expected_s, rel_tol=0.015):
+        raise RuntimeError(f"Expected {expected_s:g}s, saved {seconds:g}s")
+
+    if expected_mm is not None and mm != expected_mm:
+        raise RuntimeError(f"Expected {expected_mm}mm equivalent, saved {mm}mm")
+
+    return seconds, iso, mm
